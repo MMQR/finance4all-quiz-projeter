@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Interactif - Se Projeter</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .container { background: white; border-radius: 15px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2); max-width: 800px; width: 100%; padding: 40px; }
+        h1 { color: #667eea; margin-bottom: 10px; }
+        .progress-bar { width: 100%; height: 8px; background: #eee; border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); width: 0%; transition: width 0.3s ease; }
+        .questions-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 30px; }
+        @media (max-width: 600px) { .questions-grid { grid-template-columns: 1fr; } }
+        .question-block { background: #f8f9fa; padding: 20px; border-radius: 10px; border-left: 4px solid #667eea; }
+        .option { padding: 10px 15px; border: 2px solid #ddd; border-radius: 6px; cursor: pointer; margin-bottom: 8px; transition: all 0.2s ease; }
+        .option:hover { border-color: #667eea; background: #f0f0f7; }
+        .option.selected { background: #667eea; color: white; border-color: #667eea; }
+        .option.correct { background: #4caf50; color: white; }
+        .explanation { background: #e8f5e9; padding: 12px; border-radius: 6px; margin-top: 12px; font-size: 13px; color: #2e7d32; display: none; }
+        .explanation.show { display: block; }
+        button { padding: 12px 25px; border: none; border-radius: 6px; background: #667eea; color: white; font-size: 14px; cursor: pointer; transition: all 0.3s ease; font-weight: 600; }
+        button:hover { background: #764ba2; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .navigation { display: flex; justify-content: space-between; align-items: center; margin-top: 30px; }
+        .results { text-align: center; padding: 40px 20px; }
+        .score-circle { width: 200px; height: 200px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 30px; color: white; }
+        .score-value { font-size: 48px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="startScreen">
+            <h1>Quiz Interactif - Se Projeter</h1>
+            <p>Finance 4All™ | Module 3</p>
+            <div style="margin: 30px 0;">
+                <p><strong>22 Questions</strong> | <strong>4 par page</strong> | <strong>Mode choix multiples</strong></p>
+            </div>
+            <button onclick="startQuiz()" style="width: 100%; padding: 15px; font-size: 16px;">Commencer le Quiz</button>
+        </div>
+
+        <div id="quizScreen" style="display: none;">
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <div id="questionsContainer"></div>
+            <div class="navigation">
+                <button id="prevBtn" onclick="previousPage()" disabled>← Précédent</button>
+                <span id="pageInfo">Page 1 / 6</span>
+                <button id="nextBtn" onclick="nextPage()">Suivant →</button>
+            </div>
+        </div>
+
+        <div id="resultsScreen" class="results" style="display: none;">
+            <div class="score-circle">
+                <div class="score-value" id="scoreValue">0/22</div>
+                <div style="font-size: 14px; margin-top: 10px;">Score</div>
+            </div>
+            <h2 id="resultMessage"></h2>
+            <button onclick="location.reload()" style="width: 100%; padding: 15px; font-size: 16px; margin-top: 20px;">Recommencer</button>
+        </div>
+    </div>
+
+    <script>
+const questions = [
+  {text: "Quel est l'objectif principal d'une analyse SWOT financière?", options: ["Identifier les forces, faiblesses, opportunités et menaces", "Calculer le ratio d'endettement", "Évaluer la conformité fiscale", "Établir un budget annuel"], correct: 0, expl: "Une analyse SWOT financière examine les forces internes, faiblesses, opportunités externes et menaces externes de la situation financière."},
+  {text: "Qu'est-ce qu'un KPI dans le contexte d'un tableau de bord financier?", options: ["Un indicateur clé de performance", "Un coefficient de performance d'investissement", "Un calcul de prix d'intérêt", "Un outil de prévision météorologique"], correct: 0, expl: "KPI signifie 'Key Performance Indicator' - un indicateur clé permettant de mesurer la performance."},
+  {text: "Quel horizon de temps est généralement recommandé pour la planification financière stratégique?", options: ["3 à 5 ans", "1 an", "10 ans", "6 mois"], correct: 0, expl: "La planification stratégique s'effectue généralement sur 3 à 5 ans pour équilibrer flexibilité et perspective long terme."},
+  {text: "Qu'est-ce que l'analyse des cash flows dans la planification stratégique?", options: ["L'étude des flux de trésorerie entrants et sortants", "L'analyse des commandes d'achat", "La gestion des ressources humaines", "La cartographie des processus"], correct: 0, expl: "Les cash flows représentent les mouvements d'argent réels dans l'entreprise - entrées et sorties de trésorerie."},
+  {text: "Quel est le premier élément d'une stratégie financière solide?", options: ["Une vision et des objectifs clairs", "Un budget illimité", "Un marché parfait", "L'absence de concurrence"], correct: 0, expl: "Une vision et des objectifs clairs forment la base de toute stratégie financière efficace."},
+  {text: "Qu'est-ce que la marge brute dans un tableau de bord financier?", options: ["Revenue - Coûts directs de production", "Total des dépenses opérationnelles", "Le prix de vente du produit", "Le salaire des employés"], correct: 0, expl: "La marge brute est le revenu moins les coûts directs de production, montrant la rentabilité avant frais opérationnels."},
+  {text: "Quels sont les trois piliers d'une analyse SWOT complète?", options: ["Interne (forces/faiblesses), Externe (opportunités/menaces)", "Présent, Passé, Futur", "Court terme, Moyen terme, Long terme", "Financier, Opérationnel, Commercial"], correct: 0, expl: "L'analyse SWOT se divise en analyse interne (S/W) et externe (O/T)."},
+  {text: "Quel indicateur mesure l'efficacité avec laquelle l'entreprise utilise ses actifs?", options: ["ROA (Retour sur Actifs)", "ROI (Retour sur Investissement)", "EVA (Valeur Ajoutée Économique)", "WACC (Coût Moyen Pondéré du Capital)"], correct: 0, expl: "Le ROA (Return on Assets) mesure le profit généré par chaque unité d'actifs."},
+  {text: "Qu'est-ce qui devrait guider les décisions d'allocation budgétaire stratégique?", options: ["Les priorités stratégiques et les objectifs de croissance", "Les habitudes passées", "Les préférences personnelles", "La disponibilité immédiate de fonds"], correct: 0, expl: "L'allocation budgétaire stratégique doit être guidée par les priorités et objectifs stratégiques de l'entreprise."},
+  {text: "Quel est l'impact principal d'une bonne gestion de la trésorerie?", options: ["Assurer la liquidité et la solvabilité de l'entreprise", "Augmenter le stock de produits", "Réduire les clients", "Diminuer la qualité des services"], correct: 0, expl: "Une bonne gestion de trésorerie garantit que l'entreprise a toujours les liquidités nécessaires pour fonctionner."},
+  {text: "Qu'est-ce qu'une analyse de scénarios financiers?", options: ["L'étude de différents cas futurs possibles (pessimiste, réaliste, optimiste)", "La lecture de rapports financiers passés", "L'observation du marché concurrentiel", "L'enregistrement des transactions quotidiennes"], correct: 0, expl: "L'analyse de scénarios examine comment différents futurs possibles affecteraient les finances."},
+  {text: "Quel ratio mesure la capacité de l'entreprise à rembourser ses dettes?", options: ["Ratio de couverture d'intérêts", "Ratio de rotation des stocks", "Ratio de liquidité générale", "Ratio de rentabilité nette"], correct: 0, expl: "Le ratio de couverture d'intérêts mesure la capacité à générer des revenus pour couvrir les frais d'intérêts."},
+  {text: "Quels sont les coûts fixes dans une analyse de rentabilité?", options: ["Les coûts qui ne varient pas avec le volume de production", "Les coûts qui augmentent avec chaque vente", "Les salaires versés en une fois par an", "Les taxes gouvernementales uniquement"], correct: 0, expl: "Les coûts fixes restent constants indépendamment du volume de production (loyer, assurances, etc.)."},
+  {text: "Qu'est-ce que la valeur actuelle nette (VAN) d'un investissement?", options: ["La différence entre les cash flows futurs actualisés et l'investissement initial", "Le prix d'achat d'un bien immobilier", "Le taux d'inflation annuel", "La valeur comptable d'une entreprise"], correct: 0, expl: "La VAN calcule la valeur actuelle de tous les flux futurs, indiquant si un investissement est rentable."},
+  {text: "Quel est le rôle principal d'un budget de fonctionnement?", options: ["Prévoir les dépenses et revenus opérationnels courants", "Prédire le cours des actions", "Fixer les salaires définitivement", "Contrôler le gouvernement"], correct: 0, expl: "Le budget de fonctionnement prévoit les opérations quotidiennes et aide à contrôler les dépenses."},
+  {text: "Qu'est-ce qu'une croissance durable d'une entreprise?", options: ["Une croissance qui peut être maintenue à long terme sans épuiser les ressources", "Une croissance rapide d'une année", "Une croissance financée uniquement par la dette", "Une croissance sans profitabilité"], correct: 0, expl: "La croissance durable équilibre l'expansion avec la profitabilité et la stabilité financière."},
+  {text: "Comment mesure-t-on la rentabilité d'une stratégie d'investissement?", options: ["Par le retour sur investissement (ROI) et la marge bénéficiaire", "Par le nombre de clients", "Par la couleur de l'emballage produit", "Par les notes des employés"], correct: 0, expl: "Le ROI et les marges bénéficiaires mesurent la rentabilité réelle de l'investissement."},
+  {text: "Quels sont les trois éléments clés d'une stratégie financière autonome?", options: ["Indépendance financière, autosuffisance et contrôle des décisions", "Dépendance au crédit, hétérogénéité et délégation", "Inflation maximale, déficit budgétaire et risque systématique", "Volatilité des marchés, faillite possible et instabilité"], correct: 0, expl: "Une stratégie autonome privilégie l'indépendance financière et le contrôle des décisions."},
+  {text: "Qu'est-ce qu'une matrice de portefeuille (BCG matrix) en finance stratégique?", options: ["Un outil d'analyse de positionnement produits/services selon croissance et part de marché", "Une liste de tous les investisseurs", "Un calendrier des jours fériés", "Un organigramme de l'entreprise"], correct: 0, expl: "La matrice BCG classe les produits en vedettes, vaches à lait, points d'interrogation et poids morts."},
+  {text: "Quel est l'impact d'une gestion efficace du fonds de roulement?", options: ["Garantir la continuité opérationnelle et la flexibilité financière", "Augmenter le prix des actions immédiatement", "Éliminer tous les risques commerciaux", "Réduire le nombre d'employés"], correct: 0, expl: "Une gestion efficace du fonds de roulement assure que l'entreprise peut financer ses opérations courantes."},
+  {text: "Qu'est-ce qu'un tableau de bord de performance financière pour une PME?", options: ["Un ensemble d'indicateurs clés pour suivre la santé financière régulièrement", "Un document papier rangé dans un classeur", "Une liste de toutes les factures d'électricité", "Un répertoire des fournisseurs"], correct: 0, expl: "Le tableau de bord regroupe les KPIs essentiels pour un suivi régulier et des décisions rapides."}
+];
+
+let currentPage = 0;
+let answers = new Array(22).fill(null);
+let quizStarted = false;
+
+function startQuiz() {
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('quizScreen').style.display = 'block';
+  quizStarted = true;
+  showPage(0);
+}
+
+function showPage(page) {
+  currentPage = page;
+  const start = page * 4;
+  const end = start + 4;
+  const pageQuestions = questions.slice(start, end);
+  
+  let html = '<div class="questions-grid">';
+  pageQuestions.forEach((q, idx) => {
+    const qIdx = start + idx;
+    html += '<div class="question-block"><p><strong>Q' + (qIdx + 1) + ': ' + q.text + '</strong></p><div class="options">';
+    q.options.forEach((opt, i) => {
+      const cls = answers[qIdx] === i ? 'selected' : '';
+      html += '<div class="option ' + cls + '" onclick="selectAnswer(' + qIdx + ', ' + i + ')">' + opt + '</div>';
+      if(answers[qIdx] === i) html += '<div class="explanation show">' + q.expl + '</div>';
+    });
+    html += '</div></div>';
+  });
+  html += '</div>';
+  
+  document.getElementById('questionsContainer').innerHTML = html;
+  document.getElementById('pageInfo').textContent = 'Page ' + (page + 1) + ' / 6';
+  document.getElementById('prevBtn').disabled = page === 0;
+  document.getElementById('nextBtn').disabled = page === 5;
+  document.getElementById('progressFill').style.width = ((page + 1) * 16.67) + '%';
+}
+
+function selectAnswer(qIdx, optIdx) {
+  answers[qIdx] = optIdx;
+  if(optIdx === questions[qIdx].correct) {
+    document.querySelectorAll('.question-block')[qIdx % 4].style.borderLeft = '4px solid #4caf50';
+  }
+  showPage(currentPage);
+}
+
+function nextPage() {
+  if(currentPage < 5) showPage(currentPage + 1);
+  else finishQuiz();
+}
+
+function previousPage() {
+  if(currentPage > 0) showPage(currentPage - 1);
+}
+
+function finishQuiz() {
+  let score = 0;
+  answers.forEach((ans, idx) => { if(ans === questions[idx].correct) score++; });
+  
+  document.getElementById('quizScreen').style.display = 'none';
+  document.getElementById('resultsScreen').style.display = 'block';
+  document.getElementById('scoreValue').textContent = score + '/22';
+  
+  const pct = Math.round(score * 100 / 22);
+  let msg = 'Excellent!';
+  if(pct < 50) msg = 'À réviser';
+  else if(pct < 70) msg = 'Bien';
+  else if(pct < 85) msg = 'Très bien';
+  
+  document.getElementById('resultMessage').textContent = msg + ' (' + pct + '%)';
+}
+
+function finishQuiz() {
+  let score = 0;
+  answers.forEach((ans, idx) => { if(ans === questions[idx].correct) score++; });
+  
+  document.getElementById('quizScreen').style.display = 'none';
+  document.getElementById('resultsScreen').style.display = 'block';
+  document.getElementById('scoreValue').textContent = score + '/22';
+  
+  const pct = Math.round(score * 100 / 22);
+  let msg = 'Excellent!', color = '#4caf50';
+  if(pct < 50) {msg = 'À réviser'; color = '#f44336';}
+  else if(pct < 70) {msg = 'Bien'; color = '#ff9800';}
+  else if(pct < 85) {msg = 'Très bien'; color = '#2196f3';}
+  
+  document.getElementById('resultMessage').textContent = msg + ' (' + pct + '%)';
+}
+    </script>
+</body>
+</html>
